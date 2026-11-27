@@ -1,0 +1,30 @@
+<section class="page-heading">
+  <div><h1>Asistente académico</h1><p>Consulta datos agregados de la escuela o pide apoyo pedagógico.</p></div>
+  <button class="secondary" [disabled]="ocupado || !mensajes.length" (click)="mensajes=[];error=''">Nueva conversación</button>
+</section>
+<section class="card conversacion" aria-label="Conversación" aria-live="polite">
+  <div class="lista">
+    @for (mensaje of mensajes; track $index) {
+      <article class="mensaje" [class.propio]="mensaje.role === 'user'">
+        <strong>{{ mensaje.role === 'user' ? 'Tú' : 'Asistente' }}</strong>
+        <p>{{ mensaje.content }}</p>
+      </article>
+    } @empty {
+      <h2>¿Qué quieres consultar?</h2>
+    }
+  </div>
+  @if (!mensajes.length) {
+    <div class="preguntas">
+      @for (sugerencia of sugerencias; track sugerencia) {
+        <button class="secondary" [disabled]="ocupado" (click)="enviar(sugerencia)">{{ sugerencia }}</button>
+      }
+    </div>
+  }
+  @if (ocupado) { <p role="status">Preparando una respuesta…</p> }
+</section>
+<form class="card conversacion" (ngSubmit)="enviar()">
+  <label for="pregunta-academica">Tu pregunta</label>
+  <textarea id="pregunta-academica" name="pregunta" [(ngModel)]="pregunta" rows="3" maxlength="3000" [disabled]="ocupado"></textarea>
+  @if (error) { <p role="alert" class="feedback error">{{ error }}</p> }
+  <button class="primary" [disabled]="ocupado || !pregunta.trim()">Enviar</button>
+</form>

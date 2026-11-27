@@ -1,5 +1,5 @@
 <aside class="sidebar" [class.mobile-open]="abiertaEnMovil">
-  <div class="sidebar-brand"><img class="institution-logo sidebar-logo" src="/escudo-ie-80404.png" alt="Escudo de {{ institucion }}"><div class="sidebar-brand-copy"><strong>{{ institucion }}</strong><small>Sistema de gestión académica</small></div></div>
+  <div class="sidebar-brand"><img class="institution-logo sidebar-logo" [src]="logo" alt="Escudo de {{ institucion }}"><div class="sidebar-brand-copy"><strong>{{ institucion }}</strong><small>Sistema de gestión académica</small></div></div>
   <button class="collapse-button" [attr.aria-label]="contraida ? 'Expandir menú' : 'Contraer menú'" (click)="alternar.emit()"><span class="material-symbols-rounded">{{ contraida ? 'chevron_right' : 'chevron_left' }}</span></button>
   <nav aria-label="Navegación principal">
     <span class="nav-title">Navegación</span>

@@ -1,6 +1,6 @@
 <section class="page-heading">
   <div><h1>Evaluaciones y calificaciones</h1><p>Instrumentos, competencias, pesos y niveles de logro</p></div>
-  @if(personal){<button class="primary" [disabled]="periodoCerrado" (click)="crear.emit()"><span class="material-symbols-rounded">add</span>Nueva evaluación</button>}
+  @if(puedeCrear){<button class="primary" [disabled]="periodoCerrado" (click)="crear.emit()"><span class="material-symbols-rounded">add</span>Nueva evaluación</button>}
 </section>
 <section class="card grade-controls">
   <app-selector-grado-seccion [aulas]="aulas" [aulaId]="aulaId" [deshabilitado]="ocupado" (aulaIdChange)="aulaIdChange.emit($event || 0)" (cambio)="recargar.emit()" />

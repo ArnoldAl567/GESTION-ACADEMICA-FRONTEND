@@ -11,10 +11,42 @@
     <td data-label="Cursos"><span class="stack">@for(course of item.course_averages.slice(0,3);track course.course_id){<small><b>{{ course.course }}:</b> {{ course.average ?? '—' }} ({{ course.achievement_level || '—' }}) · {{ course.weight_evaluated }}%</small>}@empty{<small>Sin resultados</small>}@if(item.course_averages.length>3){<small>+ {{ item.course_averages.length-3 }} cursos</small>}</span></td>
     <td data-label="Asistencia"><span class="stack"><b>{{ item.attendance===null?'Sin registros':item.attendance+'%' }}</b><small>P {{ item.attendance_detail.present }} · T {{ item.attendance_detail.late }} · F {{ item.attendance_detail.absent }} · J {{ item.attendance_detail.justified }}</small></span></td>
     <td data-label="Conclusión y conducta"><span class="stack"><small><b>Conclusión:</b> {{ item.descriptive_conclusion }}</small><small><b>Conducta:</b> {{ item.conduct }}</small></span></td>
-    <td data-label="Acciones"><div class="entity-actions"><button class="entity-action view-action" (click)="descargar.emit(item)"><span class="material-symbols-rounded">picture_as_pdf</span><span>Libreta PDF</span></button>@if(personal){<button class="entity-action edit-action" [disabled]="periodoCerrado" (click)="observar.emit(item)"><span class="material-symbols-rounded">add_comment</span><span>Observación</span></button>}</div></td>
+    <td data-label="Acciones"><div class="entity-actions">@if(puedeExportar){<button class="entity-action view-action" (click)="descargar.emit(item)"><span class="material-symbols-rounded">picture_as_pdf</span><span>Libreta PDF</span></button>}@if(puedeObservar){<button class="entity-action edit-action" [disabled]="periodoCerrado" (click)="observar.emit(item)"><span class="material-symbols-rounded">add_comment</span><span>Observación</span></button>}</div></td>
   </tr>}
   @empty{<tr class="empty-row"><td colspan="6"><app-estado-vacio icono="monitoring" titulo="Sin información de seguimiento" [mensaje]="!personal&&!periodoCerrado?'La libreta estará disponible cuando el periodo esté cerrado.':'No hay matrículas activas para el grado, sección y periodo seleccionados.'" /></td></tr>}
 </tbody></table></section>
+@if (libretas.length) {
+  <section class="card panel-evolucion" aria-label="Evolución por competencia">
+    <h2>Evolución por competencia</h2>
+    @for (item of libretas; track item.enrollment_id) {
+      <details>
+        <summary>{{ item.student.name }}</summary>
+        @if (item.primary_levels?.length) {
+          <h3>{{ item.academic_period.name }}</h3>
+          @for (nivel of item.primary_levels; track nivel.competency_id) {
+            <div class="evolucion-fila">
+              <div><strong>{{ nivel.course }} · {{ nivel.competency }}</strong>
+                @if (nivel.conclusion) { <p>{{ nivel.conclusion }}</p> }
+              </div>
+              <span class="tag">{{ nivel.level }}</span>
+            </div>
+          }
+        }
+        <h3>Historial del año</h3>
+        @for (registro of item.progress; track registro.competency_id) {
+          <div class="evolucion-fila">
+            <strong>{{ registro.course }} · {{ registro.competency }}</strong>
+            <div class="periodos-evolucion">
+              @for (periodo of registro.periods; track periodo.name) {
+                <span class="tag">{{ periodo.name }} · {{ periodo.level }}</span>
+              }
+            </div>
+          </div>
+        } @empty { <p class="muted">No hay niveles de logro disponibles.</p> }
+      </details>
+    }
+  </section>
+}
 @if (!personal && libretas.length) {
   <section class="card family-evaluations" aria-label="Resultados de evaluaciones">
     <h2>Resultados de evaluaciones</h2>

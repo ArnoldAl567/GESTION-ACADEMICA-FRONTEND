@@ -29,6 +29,7 @@ export const INICIO_FAMILIA: ElementoNavegacion = { id: 'dashboard', label: 'Ini
 // La familia consulta información propia; no navega por los mantenedores institucionales.
 export const GRUPOS_NAVEGACION_FAMILIA: GrupoNavegacion[] = [
   { id: 'familia', label: 'Mis hijas', icon: 'family_restroom', secciones: [{ elementos: [
+    { id: 'family', label: 'Portal de Padres', icon: 'family_restroom' },
     { id: 'students', label: 'Mis hijas', icon: 'face_3' },
     { id: 'enrollment', label: 'Estado de matrícula', icon: 'assignment_turned_in' },
   ] }] },
@@ -37,6 +38,7 @@ export const GRUPOS_NAVEGACION_FAMILIA: GrupoNavegacion[] = [
     { id: 'schedule', label: 'Horario', icon: 'schedule' },
     { id: 'grades', label: 'Notas por periodo', icon: 'grading' },
     { id: 'tracking', label: 'Notas y libreta', icon: 'monitoring' },
+    { id: 'drive', label: 'Aula Drive', icon: 'folder' },
   ] }] },
   { id: 'comunidad-familiar', label: 'Comunidad', icon: 'forum', secciones: [{ elementos: [
     { id: 'events', label: 'Calendario escolar', icon: 'event' },
@@ -82,6 +84,8 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
     id: 'comunicacion', label: 'Comunicación y análisis', icon: 'forum', secciones: [{ elementos: [
       { id: 'communications', label: 'Comunicados', icon: 'chat_bubble_outline' },
       { id: 'reports', label: 'Reportes', icon: 'bar_chart' },
+      { id: 'drive', label: 'Aula Drive', icon: 'folder' },
+      { id: 'assistant', label: 'Asistente académico', icon: 'smart_toy' },
     ] }],
   },
   {
@@ -100,6 +104,9 @@ export const ELEMENTOS_NAVEGACION: ElementoNavegacion[] = [
 export const RUTAS_MODULOS: Record<ModuloId, string> = {
   planning: 'planificacion-tareas',
   conduct: 'conducta-incidencias',
+  drive: 'aula-drive',
+  assistant: 'asistente-academico',
+  family: 'portal-padres',
   dashboard: 'dashboard',
   students: 'alumnos',
   guardians: 'apoderados',

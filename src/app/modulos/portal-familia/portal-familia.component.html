@@ -1,0 +1,45 @@
+<section class="page-heading"><div><h1>Portal de Padres</h1><p>Seguimiento escolar · {{ anio }}</p></div></section>
+<nav class="accesos" aria-label="Consultas de familia">
+  <a class="secondary" routerLink="/asistencia">Asistencia</a>
+  <a class="secondary" routerLink="/horarios">Horarios</a>
+  <a class="secondary" routerLink="/libreta-seguimiento">Libreta y evolución</a>
+  <a class="secondary" routerLink="/aula-drive">Archivos compartidos</a>
+</nav>
+@if (cargando) { <p role="status">Cargando el seguimiento…</p> }
+@else if (error) {
+  <p class="feedback error" role="alert">{{ error }}</p>
+  <button class="secondary" (click)="cargar()">Reintentar</button>
+} @else {
+  @for (ficha of fichas; track ficha.id) {
+    <article class="card ficha">
+      <header><h2>{{ ficha.alumna.name }}</h2><span class="tag">{{ ficha.aula.grade }}° {{ ficha.aula.section }}</span></header>
+      <div class="contenido">
+        <section>
+          <h3>Tareas y materiales</h3>
+          @for (tarea of ficha.tareas; track tarea.id) {
+            <details class="registro">
+              <summary><strong>{{ tarea.title }}</strong> · {{ tarea.type }} · {{ tarea.course?.name }}</summary>
+              <p>{{ tarea.description }}</p>
+              <p>Actividad el {{ tarea.scheduled_on | date:'dd/MM/yyyy' }}
+                @if (tarea.due_on) { · Entrega el {{ tarea.due_on | date:'dd/MM/yyyy' }} }
+              </p>
+              @if (tarea.materials) { <p><b>Materiales</b> {{ tarea.materials }}</p> }
+            </details>
+          } @empty { <p class="muted">Todavía no hay tareas o materiales publicados.</p> }
+        </section>
+        <section>
+          <h3>Conducta y observaciones</h3>
+          @for (registro of ficha.observaciones; track registro.id) {
+            <details class="registro">
+              <summary><strong>{{ registro.type }}</strong> · {{ registro.observed_on | date:'dd/MM/yyyy' }}</summary>
+              <p>{{ registro.observation }}</p>
+              @if (registro.action_taken) { <p><b>Acciones tomadas</b> {{ registro.action_taken }}</p> }
+              @if (registro.follow_up_on) { <p>Próximo seguimiento el {{ registro.follow_up_on | date:'dd/MM/yyyy' }}</p> }
+              <span class="tag">{{ registro.status }}</span>
+            </details>
+          } @empty { <p class="muted">Todavía no hay observaciones publicadas.</p> }
+        </section>
+      </div>
+    </article>
+  } @empty { <p class="card empty-state">No hay alumnas vinculadas con matrícula activa en este año.</p> }
+}

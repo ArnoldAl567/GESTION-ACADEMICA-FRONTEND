@@ -22,7 +22,7 @@
       (ngModelChange)="cambiarSeccion($event)">
       @if (permitirTodasLasSecciones || (permitirTodas && grado === 0)) {<option [ngValue]="null">Todas las secciones</option>}
       @for (aula of secciones; track aula.id) {
-        <option [ngValue]="aula.id">Sección {{ aula.section }}</option>
+        <option [ngValue]="aula.id">Sección {{ aula.section }}@if(aula.room_number){ · Aula {{ aula.room_number }}}</option>
       }
     </select>
   </label>

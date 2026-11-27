@@ -1,0 +1,88 @@
+<section class="page-heading">
+  <div><h1>Aula Drive</h1><p>Documentos y materiales compartidos</p></div>
+  @if (crear) {
+    <button class="primary" (click)="abrir()" [disabled]="ocupado || (!institucion && !aulas.length)">
+      <span class="material-symbols-rounded">upload_file</span> Subir archivo
+    </button>
+  }
+</section>
+<form class="card drive-filtros" (ngSubmit)="cargar()">
+  <label>Buscar archivo<input name="busqueda" [(ngModel)]="busqueda" maxlength="120"></label>
+  <label>Carpeta
+    <select name="carpeta" [(ngModel)]="carpeta">
+      <option value="">Todas</option>
+      @for (nombre of carpetas; track nombre) { <option>{{ nombre }}</option> }
+    </select>
+  </label>
+  <button class="secondary" [disabled]="ocupado">Buscar</button>
+</form>
+@if (aviso) { <p role="status">{{ aviso }}</p> }
+@if (error && !borrador && !borrar) { <p class="feedback error" role="alert">{{ error }}</p> }
+<section class="drive-archivos" [attr.aria-busy]="ocupado">
+  @for (item of archivos; track item.id) {
+    <article class="card drive-archivo">
+      <span class="tag">{{ item.folder || 'Sin carpeta' }}</span>
+      <h2>{{ item.title }}</h2>
+      <p>{{ item.filename }} · {{ item.created_at | date:'dd/MM/yyyy' }}</p>
+      <p>
+        {{ item.classroom ? item.classroom.grade + '° ' + item.classroom.section + ' · ' + item.classroom.year : 'Institucional' }}
+        · {{ item.visible_to_families ? 'Compartido con familias' : 'Personal del colegio' }}
+      </p>
+      <div class="entity-actions">
+        @if (esPrevisualizable(item)) {
+          <a class="entity-action view-action" [href]="'/api/v1/academic-drive/' + item.id + '/file?preview=1'" target="_blank" rel="noopener">Ver</a>
+        }
+        <a class="entity-action view-action" [href]="'/api/v1/academic-drive/' + item.id + '/file'">Descargar</a>
+        @if (editar && item.can_manage) { <button class="entity-action edit-action" (click)="abrir(item)" [disabled]="ocupado">Editar</button> }
+        @if (eliminar && item.can_manage) { <button class="entity-action delete-action" (click)="borrar=item" [disabled]="ocupado">Eliminar</button> }
+      </div>
+    </article>
+  } @empty {
+    <p class="card empty-state">{{ ocupado ? 'Cargando archivos…' : 'No hay archivos para mostrar.' }}</p>
+  }
+</section>
+@if (ultimaPagina > 1) {
+  <app-paginacion [pagina]="pagina" [ultimaPagina]="ultimaPagina" [ocupado]="ocupado" (cambiarPagina)="cargar($event)" />
+}
+@if (borrador; as registro) {
+  <div class="modal-backdrop">
+    <form class="compose-modal create-modal" (ngSubmit)="guardar()" role="dialog" aria-modal="true" aria-label="Archivo de Aula Drive">
+      <h2>{{ registro.id ? 'Editar archivo' : 'Subir archivo' }}</h2>
+      <div class="form-grid">
+        <label>Título<input name="titulo" [(ngModel)]="registro.title" maxlength="180" required></label>
+        <label>Carpeta<input name="carpeta" [(ngModel)]="registro.folder" list="carpetas-drive" maxlength="120"></label>
+        <datalist id="carpetas-drive">@for (nombre of carpetas; track nombre) { <option [value]="nombre"></option> }</datalist>
+        <label>Alcance
+          <select name="aula" [(ngModel)]="registro.classroom_id">
+            @if (institucion) { <option [ngValue]="null">Toda la institución</option> }
+            @for (aula of aulas; track aula.id) { <option [ngValue]="aula.id">{{ aula.grade }}° {{ aula.section }}</option> }
+          </select>
+        </label>
+        <label class="drive-check"><input type="checkbox" name="publicar" [(ngModel)]="registro.visible_to_families"> Compartir con las familias de este alcance</label>
+        @if (!registro.id) {
+          <label class="full-field">Archivo
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx,.pptx" (change)="seleccionarArchivo($event)" required>
+            <small>Máximo 2 MB.</small>
+          </label>
+        }
+      </div>
+      @if (error) { <p class="feedback error" role="alert">{{ error }}</p> }
+      <footer>
+        <button type="button" class="secondary" (click)="borrador=null;error=''" [disabled]="ocupado">Cancelar</button>
+        <button class="primary" [disabled]="ocupado">{{ ocupado ? 'Guardando…' : 'Guardar' }}</button>
+      </footer>
+    </form>
+  </div>
+}
+@if (borrar; as registro) {
+  <div class="modal-backdrop">
+    <section class="compose-modal" role="dialog" aria-modal="true" aria-label="Eliminar archivo">
+      <h2>¿Eliminar «{{ registro.title }}»?</h2>
+      @if (error) { <p class="feedback error" role="alert">{{ error }}</p> }
+      <footer>
+        <button class="secondary" (click)="borrar=null;error=''" [disabled]="ocupado">Cancelar</button>
+        <button class="primary" (click)="eliminarArchivo()" [disabled]="ocupado">Eliminar</button>
+      </footer>
+    </section>
+  </div>
+}

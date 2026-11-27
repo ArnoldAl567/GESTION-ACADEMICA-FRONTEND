@@ -17,6 +17,8 @@ export class ReportesComponent implements OnChanges {
   @Input() periodoInicial = 1;
   @Input() periodos: AcademicPeriod[] = [];
   @Input() aulas: Classroom[] = [];
+  @Input() tiposPermitidos: string[] | null = null;
+  @Input() exportable = true;
   @Output() mensaje = new EventEmitter<string>();
   @Output() error = new EventEmitter<string>();
 
@@ -24,7 +26,9 @@ export class ReportesComponent implements OnChanges {
   private readonly cdr = inject(ChangeDetectorRef);
   private peticionActual = 0;
 
-  readonly tipos = TIPOS_REPORTE;
+  get tipos() {
+    return TIPOS_REPORTE.filter(tipo => this.tiposPermitidos === null || this.tiposPermitidos.includes(tipo.id));
+  }
   tipo = 'academic';
   periodo = 1;
   grado = 0;
@@ -38,10 +42,11 @@ export class ReportesComponent implements OnChanges {
   fallo = '';
 
   ngOnChanges(): void {
+    if (!this.tipos.some(tipo => tipo.id === this.tipo)) this.tipo = this.tipos[0]?.id ?? '';
     this.periodo = this.periodoInicial;
     this.grado = 0;
     this.aulaId = null;
-    void this.cargar();
+    if (this.tipo) void this.cargar();
   }
 
   get aulasDelAnio(): Classroom[] {
@@ -78,7 +83,12 @@ export class ReportesComponent implements OnChanges {
     if (this.tipo === 'academic') {
       const notas = filas.filter(fila => fila[5] !== null && fila[5] !== '').map(fila => Number(fila[5])).filter(nota => Number.isFinite(nota));
       const promedio = notas.length ? (notas.reduce((suma, nota) => suma + nota, 0) / notas.length).toFixed(2) : '—';
-      return [{ etiqueta: 'Calificaciones', valor: String(total), detalle: 'Registros del periodo' }, { etiqueta: 'Promedio', valor: promedio, detalle: 'Sobre 20 puntos' }, { etiqueta: 'Alumnas evaluadas', valor: String(new Set(filas.map(fila => fila[0])).size), detalle: 'Con al menos una nota' }];
+      const niveles = filas.filter(fila => ['AD', 'A', 'B', 'C'].includes(String(fila[7])));
+      return [
+        { etiqueta: 'Niveles registrados', valor: String(niveles.length), detalle: 'Por competencia' },
+        { etiqueta: 'Promedio numérico', valor: promedio, detalle: 'Sobre 20 puntos' },
+        { etiqueta: 'Alumnas evaluadas', valor: String(new Set(filas.map(fila => fila[0])).size), detalle: 'Con al menos un registro' },
+      ];
     }
     if (this.tipo === 'attendance') {
       const presentes = filas.filter(fila => fila[4] === 'Presente' || fila[4] === 'Tardanza').length;

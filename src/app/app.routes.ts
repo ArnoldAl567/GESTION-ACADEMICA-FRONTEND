@@ -8,6 +8,9 @@ import { Routes } from '@angular/router';
 export class ModuleRoute {}
 
 export const routes: Routes = [
+  { path: 'aula-drive', component: ModuleRoute, title: 'Aula Drive | Institución Educativa N° 80404' },
+  { path: 'asistente-academico', component: ModuleRoute, title: 'Asistente académico | Institución Educativa N° 80404' },
+  { path: 'portal-padres', component: ModuleRoute, title: 'Portal de Padres | Institución Educativa N° 80404' },
   { path: 'planificacion-tareas', component: ModuleRoute, title: 'Planificación y tareas | Institución Educativa N° 80404' },
   { path: 'conducta-incidencias', component: ModuleRoute, title: 'Conducta e incidencias | Institución Educativa N° 80404' },
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },

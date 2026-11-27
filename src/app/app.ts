@@ -26,9 +26,14 @@ import { ReportesComponent } from './modulos/reportes/reportes.component';
 import { GestionDocenteComponent } from './modulos/gestion-docente/gestion-docente.component';
 import { NivelesPrimariaComponent } from './modulos/evaluaciones/niveles-primaria.component';
 import { NotificacionesComponent } from './componentes/interfaz/notificaciones.component';
+import { PaginacionComponent } from './componentes/interfaz/paginacion.component';
+import { BLOQUES_HORARIO } from './configuracion/horario.configuracion';
 import { FiltroActivo, FiltrosActivosComponent } from './componentes/interfaz/filtros-activos.component';
+import { AulaDriveComponent } from './modulos/aula-drive/aula-drive.component';
+import { PortalFamiliaComponent } from './modulos/portal-familia/portal-familia.component';
+import { AsistenteAcademicoComponent } from './modulos/asistente/asistente.component';
 
-@Component({ selector: 'app-root', imports: [CommonModule, FormsModule, RouterOutlet, BarraLateralComponent, CabeceraComponent, PanelComponent, SelectorGradoSeccionComponent, EstudiantesComponent, MatriculasComponent, AsistenciaComponent, EvaluacionesComponent, SeguimientoComponent, ReportesComponent, GestionDocenteComponent, NivelesPrimariaComponent, NotificacionesComponent, FiltrosActivosComponent], templateUrl: './app.html', styleUrl: './app.css' })
+@Component({ selector: 'app-root', imports: [CommonModule, FormsModule, RouterOutlet, BarraLateralComponent, CabeceraComponent, PanelComponent, SelectorGradoSeccionComponent, EstudiantesComponent, MatriculasComponent, AsistenciaComponent, EvaluacionesComponent, SeguimientoComponent, ReportesComponent, GestionDocenteComponent, NivelesPrimariaComponent, NotificacionesComponent, PaginacionComponent, FiltrosActivosComponent, AulaDriveComponent, PortalFamiliaComponent, AsistenteAcademicoComponent], templateUrl: './app.html', styleUrl: './app.css' })
 export class App {
   private readonly api = inject(ApiAcademicaServicio);
   private readonly tema = inject(TemaServicio);
@@ -87,6 +92,19 @@ export class App {
     ]
   };
   settingsOpen = false;
+  readonly logoPredeterminado = '/escudo-ie-80404.png';
+  logoInstitucional = this.logoPredeterminado;
+  archivoDocumento: File | null = null;
+  matricesRoles: Record<string, Record<string, string[]>> = {};
+  permisosRol: Record<string, string[]> = {};
+  heredarPermisos = true;
+  rolBase = false;
+  readonly accionesRol: Record<string, string> = {
+    view: 'Ver', create: 'Crear', update: 'Editar', delete: 'Eliminar', export: 'Exportar',
+    activate: 'Cambiar estado', receipt: 'Marcar lectura', viewOwn: 'Consultar su perfil', updateOwn: 'Editar su perfil',
+  };
+  usuarioParaRol: User | null = null;
+  nuevoRolUsuario = '';
   users: User[] = [];
   systemRoles: SystemRole[] = [];
   passwordForm = {current_password: '', password: '', password_confirmation: ''};
@@ -137,6 +155,7 @@ export class App {
   editingId: number | null = null;
   draft: Record<string, FormValue> = {};
   private modalSnapshot = '';
+  scheduleSlotLocked = false;
   private settingsSnapshot = '';
   confirmDiscard: 'modal' | 'evaluation' | 'settings' | 'guardian' | null = null;
   selectedRoomIds: number[] = [];
@@ -151,6 +170,7 @@ export class App {
   get navInicio() { return this.currentAccessScope === 'padre' ? INICIO_FAMILIA : INICIO_NAVEGACION; }
   navGroups: GrupoNavegacion[] = [];
   permissions: Partial<PermisosModulo> = {};
+  tiposReportePermitidos: string[] = [];
   private readonly modulePaths = RUTAS_MODULOS;
   private readonly resourceModules: Record<Resource, ModuleId> = {
     students:'students',guardians:'guardians',roles:'roles',teachers:'teachers',courses:'courses',
@@ -167,7 +187,7 @@ export class App {
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(event => this.activateRoute(event.urlAfterRedirects));
-    afterNextRender(() => { this.tema.inicializar(); void this.restore(); });
+    afterNextRender(() => { this.tema.inicializar(); void this.cargarLogo(); void this.restore(); });
   }
 
   get temaOscuro(): boolean { return this.tema.esOscuro(); }
@@ -244,12 +264,21 @@ export class App {
     switch(this.modal) {
       case 'students': return [text('name','Nombres y apellidos'),text('dni','DNI'),text('birth_date','Fecha de nacimiento',false,'date'),select('guardian_id','Apoderado',this.guardians.map(item=>({value:item.id,label:item.name+' · '+item.phone+(item.status==='Activo'?'':' · Inactivo')}))),...estadoPersona(['Activo','Inactivo','Trasladado'])];
       case 'guardians': return [text('name','Nombres y apellidos'),text('dni','DNI'),text('phone','Teléfono'),text('email','Correo / usuario de acceso',true,'email'),text('address','Dirección',false),...(!this.draft['user_id']?[text('password','Contraseña de acceso (mínimo 8 caracteres)',true,'password')]:[]),...(this.editingId?[select('status','Estado',options(['Activo','Inactivo']))]:[])];
-      case 'roles': return [text('code','Código del rol'),text('name','Nombre visible'),text('description','Descripción',true,'textarea'),select('scope','Nivel de acceso',[{value:'admin',label:'Administrador — acceso completo'},{value:'docente',label:'Docente — gestión académica asignada'},{value:'padre',label:'Apoderado — consulta familiar'}]),text('icon','Icono de Material Symbols'),select('active','Estado',[{value:true,label:'Activo'},{value:false,label:'Inactivo'}])];
+      case 'roles': return [text('code','Código del rol'),text('name','Nombre visible'),text('description','Descripción',true,'textarea'),select('scope','Nivel de acceso',[{value:'admin',label:'Institucional — según los permisos del rol'},{value:'docente',label:'Docente — gestión académica asignada'},{value:'padre',label:'Apoderado — consulta familiar'}]),text('icon','Icono de Material Symbols'),select('active','Estado',[{value:true,label:'Activo'},{value:false,label:'Inactivo'}])];
       case 'teachers': return [text('name','Nombres y apellidos'),text('dni','DNI'),text('email','Correo institucional',true,'email'),text('phone','Teléfono',false),select('user_id','Cuenta docente',userOptions('docente'),false),...estadoPersona()];
       case 'courses': return [text('name','Nombre del curso'),text('category','Área académica'),{...text('hours','Horas semanales',true,'number'),min:1,max:40},text('description','Descripción',false,'textarea'),text('color','Color',true,'color')];
       case 'enrollments': return [select('student_id','Estudiante',this.enrollmentCandidates.map(s=>({value:s.id,label:s.name}))),{...text('year','Año académico',true,'number'),min:2020,max:2100},text('enrolled_at','Fecha de matrícula',true,'date'),select('status','Estado',options(['Activo','Pendiente','Cancelado']))];
-      case 'schedules': return [select('course_id','Curso',this.courses.filter(c=>c.classrooms.some(r=>r.id===Number(this.draft['classroom_id']))).map(c=>({value:c.id,label:c.name}))),select('day','Día',this.days.map((label,i)=>({value:i+1,label}))),text('starts_at','Hora de inicio',true,'time'),text('ends_at','Hora de fin',true,'time')];
-      case 'classrooms': return [{...text('year','Año académico',true,'number'),min:2020,max:2100},select('grade','Grado',[1,2,3,4,5,6].map(value=>({value,label:value+'° Grado'}))),text('section','Sección (A, B, C)'),{...text('capacity','Capacidad de estudiantes',true,'number'),min:1,max:100}];
+      case 'schedules': {
+        const curso=select('course_id','Curso',this.courses.filter(c=>c.classrooms.some(r=>r.id===Number(this.draft['classroom_id']))).map(c=>({value:c.id,label:c.name})));
+        return this.scheduleSlotLocked ? [curso] : [curso,select('day','Día',this.days.map((label,i)=>({value:i+1,label}))),select('starts_at','Bloque de clase · 45 minutos',BLOQUES_HORARIO.filter(b=>!b.recreo).map(b=>({value:b.start,label:b.start+' – '+b.end})))];
+      }
+      case 'classrooms': return [
+        {...text('year','Año académico',true,'number'),min:2020,max:2100},
+        select('grade','Grado',[1,2,3,4,5,6].map(value=>({value,label:value+'° Grado'}))),
+        text('section','Sección (A, B, C)'),
+        {...text('room_number','Número de aula física',true,'number'),min:Number(this.draft['grade'])*100+1,max:Number(this.draft['grade'])*100+99},
+        {...text('capacity','Capacidad de estudiantes',true,'number'),min:1,max:100},
+      ];
       case 'academic-years': return [{...text('year','Año académico',true,'number'),min:2020,max:2100},text('starts_on','Fecha de inicio',true,'date'),text('ends_on','Fecha de término',true,'date'),select('period_type','Organización del año',options(['Bimestral','Trimestral'])),select('status','Estado',options(['Planificado','Activo','Cerrado']))];
       case 'academic-periods': {const year=this.academicYears.find(item=>item.id===Number(this.draft['academic_year_id']));const max=year?.period_type==='Trimestral'?3:4;const label=max===3?'Trimestre':'Bimestre';return [select('academic_year_id','Año académico',this.academicYears.map(item=>({value:item.id,label:String(item.year)+' · '+item.period_type}))),select('number','Número de periodo',Array.from({length:max},(_,index)=>({value:index+1,label:label+' '+(index+1)}))),text('name','Nombre del periodo'),text('starts_on','Fecha de inicio',true,'date'),text('ends_on','Fecha de término',true,'date'),select('status','Estado',options(['Planificado','Activo','Cerrado']))];}
       case 'communications': return [select('type','Tipo',options(['Comunicado','Circular','Urgente'])),text('subject','Asunto'),select('audience','Destinatarios',this.admin?[{value:'all',label:'Toda la comunidad'},{value:'docente',label:'Docentes'},{value:'padre',label:'Apoderados'},{value:'admin',label:'Administración'}]:[{value:'padre',label:'Apoderados de la sección'},{value:'all',label:'Comunidad de la sección'}]),text('body','Mensaje',true,'textarea')];
@@ -319,6 +348,8 @@ export class App {
   private async bootstrap(resetDefaults=false): Promise<void> {
     const data=await this.api.solicitar<Bootstrap>('bootstrap'+(resetDefaults?'':'?year='+this.year));
     this.permissions=data.permissions;
+    this.tiposReportePermitidos = (['grades', 'attendance', 'students', 'enrollment', 'teachers'] as const)
+      .filter(modulo => this.can(modulo)).map(modulo => modulo === 'grades' ? 'academic' : modulo);
     this.navGroups=((data.user.role_record?.scope ?? data.user.role) === 'padre' ? GRUPOS_NAVEGACION_FAMILIA : GRUPOS_NAVEGACION).map(grupo=>({
       ...grupo,
       secciones:grupo.secciones.map(seccion=>({
@@ -410,7 +441,7 @@ export class App {
       case 'grades':
         this.gradeRows=this.selectedClassroomId?(await this.api.solicitar<{data:Enrollment[]}>('grades?classroom_id='+this.selectedClassroomId+'&period='+this.period)).data:[];
         this.updateScores();break;
-      case 'evaluations': [this.evaluations,this.competencies]=await Promise.all([this.evaluacionesServicio.listar(this.selectedClassroomId,this.activePeriodId),this.api.listarTodos<Competency>('management/competencies')]);break;
+      case 'evaluations': [this.evaluations,this.competencies]=await Promise.all([this.evaluacionesServicio.listar(this.selectedClassroomId,this.activePeriodId),this.can('courses') ? this.api.listarTodos<Competency>('management/competencies') : Promise.resolve([])]);break;
       case 'tracking': this.reportCards=await this.seguimientoServicio.obtenerLibretas(this.selectedClassroomId,this.activePeriodId);break;
       case 'courses': this.competencies=await this.api.listarTodos<Competency>('management/competencies?q='+encodeURIComponent(this.query));break;
       case 'schedule': this.schedules=this.selectedClassroomId?await this.api.listarTodos<Schedule>('schedules?classroom_id='+this.selectedClassroomId):[];break;
@@ -469,12 +500,13 @@ export class App {
     await this.api.solicitar('grades','PUT',{classroom_id:this.selectedClassroomId,course_id:this.selectedCourseId,period:this.period,records});
     await this.loadModule();await this.bootstrap();
   },'Calificaciones guardadas.');}
-  async openModal(resource:Resource, record?:object):Promise<void> {
+  async openModal(resource:Resource, record?:object, bloque?:{day:number;start:string}):Promise<void> {
     if(!this.can(this.resourceModules[resource],record?'update':'create')) {this.error='No tienes permiso para esta acción.';return;}
     await this.run(async()=>{
-      if(this.admin&&(resource==='students'||resource==='teachers'||resource==='users')) this.users=(await this.api.solicitar<{data:User[]}>('users')).data;
+      this.scheduleSlotLocked=resource==='schedules'&&!!bloque;
+      if(this.can('roles')&&(resource==='teachers'||resource==='users')) this.users=(await this.api.solicitar<{data:User[]}>('users')).data;
       if(resource==='users') this.systemRoles=await this.api.listarTodos<SystemRole>('roles');
-      if(resource==='administrative-staff') this.users=(await this.api.solicitar<{data:User[]}>('users')).data;
+      if(resource==='administrative-staff' && this.can('roles')) this.users=(await this.api.solicitar<{data:User[]}>('users')).data;
       if(resource==='students') this.guardians=await this.api.listarTodos<Guardian>('guardians');
       if(resource==='evaluations') this.competencies=await this.api.listarTodos<Competency>('management/competencies');
       if(resource==='enrollments') {
@@ -483,6 +515,14 @@ export class App {
           const current=(record as Enrollment).student;
           if(!this.enrollmentCandidates.some(student=>student.id===current.id)) this.enrollmentCandidates=[current,...this.enrollmentCandidates];
         }
+      }
+      this.archivoDocumento = null;
+      if (resource === 'roles') {
+        this.matricesRoles = await this.api.solicitar('roles/permission-matrix');
+        const rol = record as SystemRole | undefined;
+        this.rolBase = !!rol?.system || (!!rol && rol.code === this.user?.role);
+        this.heredarPermisos = rol ? rol.permissions == null : false;
+        this.permisosRol = structuredClone(rol?.permissions ?? {});
       }
       this.editingId=record&&'id' in record?Number(record.id):null;
       this.draft={name:'',code:'',description:'',scope:'padre',icon:'badge',active:true,dni:'',email:'',phone:'',address:'',guardian:'',guardian_id:this.guardians.find(item=>item.status==='Activo')?.id??this.guardians[0]?.id??null,guardian_user_id:null,user_id:null,status:'Activo',color:'#3b82f6',soft:'#eff6ff',hours:4,teacher_id:this.teachers.find(t=>t.status==='Activo')?.id??null,classroom_id:this.selectedClassroomId||null,student_id:null,year:this.year,enrolled_at:this.date,grade:1,section:'A',capacity:30,day:1,starts_at:'07:30',ends_at:'08:15',course_id:this.classroomCourses[0]?.id??this.courses[0]?.id??null,competency_id:null,type:'Comunicado',subject:'',body:'',audience:this.admin?'all':'padre',draft:false,role:this.systemRoles.find(item=>item.scope==='docente'&&item.active)?.code??'docente',password:'',position:'Administrativo',academic_period_id:this.activePeriodId,academic_year_id:this.academicYears.find(a=>a.year===this.year)?.id??null,weekly_hours:4,title:'',evaluation_date:this.date,max_score:20,weight:100,performance:'',evaluation_criterion:'',document_number:'',issued_on:'',expires_on:'',notes:'',enrollment_id:null,observed_on:this.date,observation:''};
@@ -502,7 +542,15 @@ export class App {
         this.draft={academic_year_id:academicYearId,number,name:label+' '+number,status:'Planificado',...this.periodDateDefaults(academicYearId,number)};
       }
       if(record) for(const [key,value] of Object.entries(record)) if(value===null||['string','number','boolean'].includes(typeof value)) this.draft[key]=value as FormValue;
-      if(resource==='schedules'){this.draft['starts_at']=String(this.draft['starts_at']).slice(0,5);this.draft['ends_at']=String(this.draft['ends_at']).slice(0,5);this.syncScheduleFields();}
+      if (resource === 'classrooms' && !record) this.sugerirNumeroAula();
+      if(resource==='schedules') {
+        if(!record) {
+          const libre=bloque??this.days.flatMap((_,i)=>BLOQUES_HORARIO.filter(b=>!b.recreo).map(b=>({day:i+1,start:b.start}))).find(b=>!this.scheduleOccupied(b.day,b.start));
+          if(libre) Object.assign(this.draft,{day:libre.day,starts_at:libre.start});
+        }
+        this.draft['starts_at']=String(this.draft['starts_at']).slice(0,5);
+        this.syncScheduleFields();
+      }
       this.selectedRoomIds=resource==='courses'&&record?(record as Course).classrooms.map(r=>r.id):this.classrooms.map(r=>r.id);
       const assignedRoom=this.classrooms.find(r=>this.selectedRoomIds.includes(r.id));
       this.assignmentGrade=assignedRoom?.grade??this.classroom?.grade??this.classroomGrades[0]??0;
@@ -512,7 +560,9 @@ export class App {
   }
   toggleRoom(id:number):void {this.selectedRoomIds=this.selectedRoomIds.includes(id)?this.selectedRoomIds.filter(v=>v!==id):[...this.selectedRoomIds,id];}
   fieldChanged(key:string):void {
-    if(this.modal==='schedules'&&(key==='classroom_id'||key==='course_id'))this.syncScheduleFields();
+    if (this.modal === 'classrooms' && ['grade', 'year'].includes(key)) this.sugerirNumeroAula();
+    if (key === 'scope' && this.modal === 'roles') this.permisosRol = {};
+    if(this.modal==='schedules'&&['classroom_id','course_id','starts_at'].includes(key))this.syncScheduleFields();
     if(this.modal==='academic-periods'&&!this.editingId&&(key==='academic_year_id'||key==='number')) {
       const academicYearId=Number(this.draft['academic_year_id']);const number=Number(this.draft['number']);
       const label=this.academicYears.find(item=>item.id===academicYearId)?.period_type==='Trimestral'?'Trimestre':'Bimestre';
@@ -539,12 +589,13 @@ export class App {
     return {starts_on:format(startsOn),ends_on:format(endsOn)};
   }
   private syncScheduleFields():void {
+    this.draft['ends_at']=BLOQUES_HORARIO.find(b=>!b.recreo&&b.start===this.draft['starts_at'])?.end??'';
     const available=this.courses.filter(c=>c.classrooms.some(r=>r.id===Number(this.draft['classroom_id'])));
     if(!available.some(c=>c.id===Number(this.draft['course_id'])))this.draft['course_id']=available[0]?.id??null;
     const aula=this.classrooms.find(r=>r.id===Number(this.draft['classroom_id']));
     this.draft['teacher_id']=aula?.active_assignment?.teacher_id??null;
   }
-  private currentModalState():string{return JSON.stringify({draft:this.draft,rooms:this.selectedRoomIds});}
+  private currentModalState():string{return JSON.stringify({draft:this.draft,rooms:this.selectedRoomIds, archivo:this.archivoDocumento?.name, permisos:this.permisosRol, heredar:this.heredarPermisos});}
   private currentSettingsState():string{return JSON.stringify({settings:this.settings,password:this.passwordForm});}
   closeModal():void {if(this.busy)return;if(this.modalHasChanges){this.confirmDiscard='modal';return;}this.discardModal();}
   closeSettings():void {if(this.busy)return;if(this.settingsHasChanges){this.confirmDiscard='settings';return;}this.discardSettings();}
@@ -563,7 +614,7 @@ export class App {
     this.selectedGuardian=(await this.api.solicitar<{data:Guardian}>('guardian-profile')).data;
   },'Datos de contacto actualizados.');}
   discardChanges():void {const target=this.confirmDiscard;this.confirmDiscard=null;if(target==='modal')this.discardModal();if(target==='evaluation')this.discardEvaluation();if(target==='settings')this.discardSettings();if(target==='guardian')this.discardGuardianContact();}
-  private discardModal():void {this.modal=null;this.modalSnapshot='';this.error='';}
+  private discardModal():void {this.modal=null;this.modalSnapshot='';this.scheduleSlotLocked=false;this.error='';}
   private discardEvaluation():void {this.selectedEvaluation=null;this.evaluationSnapshot='';this.error='';}
   private discardSettings():void {this.settingsOpen=false;this.settingsSnapshot='';this.passwordForm={current_password:'',password:'',password_confirmation:''};this.error='';}
   private discardGuardianContact():void {this.guardianContactOpen=false;this.guardianContactSnapshot='';this.error='';}
@@ -574,18 +625,29 @@ export class App {
     const body:Record<string,unknown>={};
     this.fields.forEach(f=>{body[f.key]=this.draft[f.key]===''&&!f.required?null:this.draft[f.key];});
     if(resource==='enrollments'||resource==='schedules'||resource==='communications'||resource==='teacher-assignments') body['classroom_id']=this.draft['classroom_id'];
-    if(resource==='schedules') body['teacher_id']=this.draft['teacher_id'];
+    if(resource==='schedules') {
+      body['teacher_id']=this.draft['teacher_id'];body['day']=this.draft['day'];
+      body['starts_at']=this.draft['starts_at'];body['ends_at']=this.draft['ends_at'];
+    }
     if(resource==='courses'){body['classroom_ids']=this.selectedRoomIds;body['soft']=this.draft['soft'];}
     if(resource==='communications') body['draft']=draft;
     const endpoint=this.resourceEndpoint(resource)+(this.editingId?'/'+this.editingId:'');
-    await this.api.solicitar(endpoint,this.editingId?'PUT':'POST',body);
+    if (resource === 'roles' && !this.rolBase) body['permissions'] = this.heredarPermisos ? null : this.permisosRol;
+    const respuesta = await this.api.solicitar<{ data: { id: number } }>(endpoint,this.editingId?'PUT':'POST',body);
+    if (resource === 'student-documents' && this.archivoDocumento) {
+      this.editingId = respuesta.data.id;
+      const adjunto = new FormData();
+      adjunto.set('file', this.archivoDocumento);
+      await this.api.solicitar('student-document-files/' + this.editingId, 'POST', adjunto, 60_000);
+      this.archivoDocumento = null;
+    }
     if(resource==='classrooms') this.year=Number(body['year']);
     if(resource==='academic-years'&&body['status']==='Activo') this.year=Number(body['year']);
     if(resource==='academic-periods'&&body['status']==='Activo') {
       this.period=Number(body['number']);
       this.year=this.academicYears.find(item=>item.id===Number(body['academic_year_id']))?.year??this.year;
     }
-    this.modal=null;this.modalSnapshot='';
+    this.modal=null;this.modalSnapshot='';this.scheduleSlotLocked=false;
     if(resource==='users') this.users=(await this.api.solicitar<{data:User[]}>('users')).data;
     await this.bootstrap();await this.loadModule();
   },'Registro guardado.');}
@@ -612,15 +674,71 @@ export class App {
   achievementLevel(score:number|null,maxScore=20):string|null {if(score===null)return null;const normalized=Number(score)*20/Number(maxScore||20);return this.settings.achievement_rules.find(rule=>normalized>=Number(rule.min))?.level??'C';}
   downloadReportCard(item:ReportCard):void {void this.run(()=>this.seguimientoServicio.descargarLibreta(item.enrollment_id,this.activePeriodId,`libreta-${item.student.name.toLowerCase().replace(/[^a-záéíóúñ0-9]+/gi,'-')}.pdf`),'Libreta PDF generada.');}
   documentsFor(studentId:number):StudentDocument[]{return this.studentDocuments.filter(document=>document.student_id===studentId);}
-  readMessage(message:Communication):void {this.selectedMessage=message; if(message.draft)return;void this.run(async()=>{
+  readMessage(message:Communication):void {this.selectedMessage=message; if(message.draft || !this.can('communications','receipt'))return;void this.run(async()=>{
     await this.api.solicitar('communications/'+message.id+'/receipt','PUT',{});await this.loadModule();await this.bootstrap();
   });}
   archiveMessage():void {if(!this.selectedMessage)return;const id=this.selectedMessage.id;void this.run(async()=>{
     await this.api.solicitar('communications/'+id+'/receipt','PUT',{archived:!this.showArchived});await this.loadModule();this.selectedMessage=this.visibleMessages[0]??null;
   },'Comunicado actualizado.');}
   print():void {window.print();}
+  private async cargarLogo(): Promise<void> {
+    try {
+      const imagen = await this.api.solicitar<{ logotipo: string | null }>('branding');
+      this.logoInstitucional = imagen.logotipo ? '/api/v1/branding/logo?v=' + imagen.logotipo : this.logoPredeterminado;
+      this.cdr.markForCheck();
+    } catch {
+      this.logoInstitucional = this.logoPredeterminado;
+    }
+  }
+
+  cambiarLogo(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    const archivo = campo.files?.[0];
+    if (!archivo) return;
+    campo.value = '';
+    void this.run(async () => {
+      const datos = new FormData();
+      datos.set('file', archivo);
+      const respuesta = await this.api.solicitar<{ logotipo: string }>('settings/logo', 'POST', datos);
+      this.logoInstitucional = '/api/v1/branding/logo?v=' + respuesta.logotipo;
+    }, 'Logo institucional actualizado.');
+  }
+
+  seleccionarAdjunto(evento: Event): void {
+    this.archivoDocumento = (evento.target as HTMLInputElement).files?.[0] ?? null;
+  }
+
+  get permisosDisponiblesRol(): { modulo: string; etiqueta: string; acciones: string[] }[] {
+    const matriz = this.matricesRoles[String(this.draft['scope'])] ?? {};
+    return Object.entries(matriz)
+      .filter(([modulo]) => modulo !== 'dashboard')
+      .map(([modulo, acciones]) => ({
+        modulo,
+        etiqueta: this.navItems.find(item => item.id === modulo)?.label ?? (modulo === 'family' ? 'Portal de Padres' : modulo),
+        acciones,
+      }));
+  }
+
+  alternarPermiso(modulo: string, accion: string): void {
+    const lista = this.permisosRol[modulo] ?? [];
+    this.permisosRol = {
+      ...this.permisosRol,
+      [modulo]: lista.includes(accion) ? lista.filter(permiso => permiso !== accion) : [...lista, accion],
+    };
+  }
+
+  cambiarRolUsuario(): void {
+    const usuario = this.usuarioParaRol;
+    if (!usuario || !this.nuevoRolUsuario) return;
+    void this.run(async () => {
+      await this.api.solicitar('users/' + usuario.id, 'PUT', { role: this.nuevoRolUsuario });
+      this.users = (await this.api.solicitar<{ data: User[] }>('users')).data;
+      this.usuarioParaRol = null;
+    }, 'Perfil de la cuenta actualizado.');
+  }
+
   openSettings():void {void this.run(async()=>{
-    if(this.admin){
+    if(this.can('roles')){
       this.users=(await this.api.solicitar<{data:User[]}>('users')).data;
       this.systemRoles=await this.api.listarTodos<SystemRole>('roles');
     }
@@ -646,7 +764,25 @@ export class App {
   scopeLabel(scope:string):string {return scope==='admin'?'Administrador':scope==='docente'?'Docente':'Apoderado';}
   initials(name:string):string {return name.replace(/^Prof\. /,'').split(' ').filter(Boolean).slice(0,2).map(n=>n[0]).join('');}
   audienceLabel(audience:string):string {return audience==='admin'?'Administración':audience==='docente'?'Docentes':audience==='padre'?'Apoderados':'Comunidad educativa';}
-  roomLabel(room:Classroom):string {return room.grade+'° — Sec. '+room.section;}
+  private sugerirNumeroAula(): void {
+    const grado = Number(this.draft['grade']);
+    const anio = Number(this.draft['year']);
+    const aulaActual = this.classrooms.find(aula => aula.id === this.editingId);
+    if (aulaActual?.grade === grado && aulaActual.year === anio) {
+      this.draft['room_number'] = aulaActual.room_number ?? grado * 100 + 1;
+      return;
+    }
+    const ocupados = new Set(this.classrooms
+      .filter(aula => aula.year === anio && aula.id !== this.editingId)
+      .map(aula => aula.room_number));
+    this.draft['room_number'] = Array.from({length:99}, (_,indice) => grado*100+indice+1)
+      .find(numero => !ocupados.has(numero)) ?? null;
+  }
+
+  roomLabel(room:Classroom):string {
+    const seccion = room.grade+'° — Sec. '+room.section;
+    return room.room_number ? seccion+' · Aula '+room.room_number : seccion;
+  }
   classroomCourseNames(room:Classroom):string {return this.courses.filter(course=>course.classrooms.some(item=>item.id===room.id)).map(course=>course.name).join(', ');}
   studentEnrollment(s:Student):Enrollment|undefined {return s.enrollments?.find(e=>e.year===Number(this.year));}
   courseGrades(course:Course):string {return [...new Set(course.classrooms.filter(r=>r.year===Number(this.year)).map(r=>r.grade))].sort().map(g=>g+'°').join(', ');}
@@ -657,21 +793,20 @@ export class App {
   teacherCourseNames(teacher:Teacher):string {const room=this.teacherAssignment(teacher)?.classroom;return room?this.courses.filter(c=>c.classrooms.some(r=>r.id===room.id)).map(c=>c.name).join(', '):'';}
   assignmentCourseCount(assignment:TeacherAssignment):number {return this.courses.filter(c=>c.classrooms.some(r=>r.id===assignment.classroom_id)).length;}
   modalClassroomTeacherName():string {return this.classrooms.find(r=>r.id===this.draftClassroomId)?.active_assignment?.teacher?.name??'Asigna primero una docente a esta aula';}
+  get scheduleSlotRoomLabel():string {const room=this.classrooms.find(r=>r.id===this.draftClassroomId);return room?this.roomLabel(room):'Sin aula seleccionada';}
+  get scheduleSlotDayLabel():string {return this.days[Number(this.draft['day'])-1]??'';}
   unread(message:Communication):boolean {return !message.draft&&!message.readers[0]?.pivot.read_at;}
   scheduleFor(day:number):Schedule[] {return this.schedules.filter(s=>s.day===day).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));}
-  get scheduleSlots():{start:string;end:string}[] {
-    const times=new Set(['07:30','08:15','09:00','09:45','10:00','10:45','11:30','12:15']);
-    for(const clase of this.schedules){times.add(clase.starts_at.slice(0,5));times.add(clase.ends_at.slice(0,5));}
-    const sorted=[...times].sort();
-    return sorted.slice(0,-1).map((start,index)=>({start,end:sorted[index+1]}));
-  }
-  private scheduleMinutes(time:string):number {const [h,m]=time.split(':').map(Number);return h*60+m;}
+  readonly scheduleSlots=BLOQUES_HORARIO;
   get scheduleGridRows():string {
-    return '52px '+this.scheduleSlots.map(slot=>slot.start==='09:45'?'54px':Math.max(50,(this.scheduleMinutes(slot.end)-this.scheduleMinutes(slot.start))*2.6)+'px').join(' ');
+    return '52px '+this.scheduleSlots.map(slot=>slot.recreo?'54px':'minmax(144px,auto)').join(' ');
   }
   scheduleAt(day:number,start:string):Schedule|undefined {return this.schedules.find(s=>s.day===day&&s.starts_at.slice(0,5)===start);}
   scheduleOccupied(day:number,start:string):boolean {return this.schedules.some(s=>s.day===day&&s.starts_at.slice(0,5)<=start&&s.ends_at.slice(0,5)>start);}
-  scheduleRowSpan(clase:Schedule):number {return this.scheduleSlots.filter(slot=>slot.start>=clase.starts_at.slice(0,5)&&slot.start<clase.ends_at.slice(0,5)).length;}
+  openScheduleSlot(day:number,start:string):void {
+    if(this.busy||!this.selectedClassroomId||this.scheduleOccupied(day,start))return;
+    void this.openModal('schedules',undefined,{day,start});
+  }
   gradeValue(e:Enrollment,courseId:number):number|null {return e.grades?.find(g=>g.course_id===courseId)?.score??null;}
   displayedGrade(e:Enrollment,courseId:number):number|null {return this.staff&&courseId===Number(this.selectedCourseId)?this.scores[e.id]??null:this.gradeValue(e,courseId);}
   averageValue(e:Enrollment):number|null {

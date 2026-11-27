@@ -17,6 +17,7 @@ export class EvaluacionesComponent {
   @Input() periodos: PeriodoAcademico[] = [];
   @Input() aulaId = 0;
   @Input() periodo = 0;
+  @Input() puedeCrear = false;
   @Input() personal = false;
   @Input() administrador = false;
   @Input() ocupado = false;

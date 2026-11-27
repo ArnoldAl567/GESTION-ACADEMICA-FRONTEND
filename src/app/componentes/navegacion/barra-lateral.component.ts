@@ -12,6 +12,7 @@ export class BarraLateralComponent implements OnChanges {
   @Input() contraida = false;
   @Input() ocupada = false;
   @Input() institucion = '';
+  @Input() logo = '/escudo-ie-80404.png';
   @Input() usuario = '';
   @Input() rol = '';
   @Input() moduloActivo: ModuloId = 'dashboard';

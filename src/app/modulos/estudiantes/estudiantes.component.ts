@@ -16,7 +16,9 @@ export class EstudiantesComponent {
   @Input() aulas: Aula[] = [];
   @Input() total = 0;
   @Input() anio = 0;
-  @Input() administrador = false;
+  @Input() puedeCrear = false;
+  @Input() puedeEditar = false;
+  @Input() puedeEliminar = false;
   @Input() familia = false;
   @Input() ocupado = false;
   @Input() busqueda = '';

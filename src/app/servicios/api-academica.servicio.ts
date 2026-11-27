@@ -17,9 +17,10 @@ export class ApiAcademicaServicio {
     this.tokenCsrf = data.csrf_token;
   }
 
-  async solicitar<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Promise<T> {
+  async solicitar<T>(ruta: string, metodo = 'GET', cuerpo?: unknown, esperaMs = 20_000): Promise<T> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
+    const timeout = setTimeout(() => controller.abort(), esperaMs);
+    const multipart = typeof FormData !== 'undefined' && cuerpo instanceof FormData;
 
     try {
       const response = await fetch(`${this.rutaBase}/${ruta}`, {
@@ -28,10 +29,10 @@ export class ApiAcademicaServicio {
         signal: controller.signal,
         headers: {
           Accept: 'application/json',
-          'Content-Type': 'application/json',
+          ...(multipart ? {} : { 'Content-Type': 'application/json' }),
           ...(metodo === 'GET' ? {} : { 'X-CSRF-TOKEN': this.tokenCsrf }),
         },
-        ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }),
+        ...(cuerpo === undefined ? {} : { body: multipart ? cuerpo : JSON.stringify(cuerpo) }),
       });
       const data = await response.json().catch(() => ({}));
 

@@ -1,4 +1,13 @@
 :host { display: block; min-height: 100vh; }
+.classroom-number { display: inline-block; padding: 5px 10px; border-radius: 7px; color: var(--text, #1e293b); background: var(--bg, #f1f5f9); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.permisos-rol { margin: 16px 0; padding: 12px; border: 1px solid var(--line, #dbe3ee); border-radius: 8px; max-height: 40vh; overflow: auto; }
+.permiso-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 0; }
+.permiso-grupo strong { min-width: min(180px, 100%); }
+.permisos-rol label { display: inline-flex; align-items: center; gap: 6px; }
+.permisos-rol input[type="checkbox"] { width: auto; min-height: 0; height: auto; }
+.adjunto-ficha { display: grid; gap: 6px; margin-block: 12px; }
+.configuracion-logo img { border-radius: 8px; object-fit: contain; background: white; }
 
 .weekly-schedule-scroll { overflow-x:auto; padding:6px; }
 .weekly-schedule-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); min-width:800px; gap:6px; }
@@ -7,7 +16,7 @@
 .weekly-recess strong { font-size:13px; letter-spacing:.12em; }
 .weekly-recess time { font-size:12px; }
 .weekly-recess .material-symbols-rounded { font-size:20px; }
-.weekly-class { margin:0; min-height:0; padding:12px; display:flex; flex-direction:column; gap:5px; overflow:auto; }
+.weekly-class { margin:0; min-height:0; padding:12px; display:flex; flex-direction:column; gap:5px; overflow-wrap:anywhere; }
 .weekly-class time { font-size:11px; }
 .weekly-class strong { font-size:13px; }
 .weekly-class small { font-size:10px; }
@@ -15,6 +24,17 @@
 .weekly-empty { border:1px dashed var(--line,#d5dfeb); border-radius:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; color:var(--muted,#94a3b8); background:var(--bg,#f8fafc); }
 .weekly-empty time { font-size:11px; }
 .weekly-empty span { font-size:12px; }
+.weekly-add { width:100%; min-width:0; padding:10px; transition:border-color .15s,background .15s; }
+.weekly-add .weekly-add-icon { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--card); color:var(--blue); font-size:24px; }
+.weekly-add:hover:not(:disabled) { border-color:var(--blue); background:var(--card); color:var(--blue); }
+.weekly-add:focus-visible { outline:3px solid var(--blue); outline-offset:-3px; }
+.weekly-add:disabled { opacity:.5; cursor:wait; }
+.schedule-slot-summary { display:flex; align-items:center; gap:12px; padding:16px; margin-bottom:22px; border:1px solid var(--line); border-radius:12px; background:var(--bg); }
+.schedule-slot-summary>.material-symbols-rounded { display:grid; place-items:center; flex-shrink:0; width:40px; height:40px; border-radius:10px; background:var(--card); color:var(--blue); }
+.schedule-slot-summary strong { display:block; color:var(--text); font-size:14px; }
+.schedule-slot-summary p { margin:6px 0 0; color:var(--muted); font-size:13px; line-height:1.6; }
+.form-grid.schedule-slot-fields { grid-template-columns:minmax(0,1fr); }
+@media print { .weekly-add .weekly-add-icon,.weekly-add>span:last-child { display:none; } }
 @media print { .weekly-schedule-scroll{overflow:visible!important;padding:0}.weekly-schedule-grid{min-width:0;gap:4px}.weekly-class{padding:6px;overflow:visible}.weekly-class .entity-actions{display:none}.weekly-class strong{font-size:10px} }
 
 /* Acceso: tipografía legible, controles amplios y contraste en ambos temas. */

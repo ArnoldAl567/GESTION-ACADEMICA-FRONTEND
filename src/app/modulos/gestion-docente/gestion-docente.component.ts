@@ -9,6 +9,7 @@ interface RegistroDocente {
   id?: number; classroom_id: number; academic_period_id: number; course_id: number;
   enrollment_id: number; type: string; title: string; description: string; materials: string;
   scheduled_on: string; due_on: string | null; observation: string; observed_on: string;
+  visible_to_families: boolean;
   action_taken: string; follow_up_on: string | null; status: string;
   enrollment?: Enrollment; course?: Course;
 }
@@ -80,6 +81,7 @@ export class GestionDocenteComponent implements OnChanges {
       classroom_id: this.aulaId, academic_period_id: this.periodoId, course_id: this.cursosAula[0]?.id ?? 0,
       enrollment_id: this.alumnas[0]?.id ?? 0, type: this.tipos[0], title: '', description: '', materials: '',
       scheduled_on: periodo?.starts_on?.slice(0, 10) ?? '', due_on: null, observation: '',
+      visible_to_families: false,
       observed_on: periodo?.starts_on?.slice(0, 10) ?? '', action_taken: '', follow_up_on: null, status: this.estados[0],
     };
     this.original = JSON.stringify(this.borrador); this.error = '';
