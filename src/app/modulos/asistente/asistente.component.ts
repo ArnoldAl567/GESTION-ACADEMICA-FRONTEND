@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, DestroyRef, ElementRef, inject, Injector, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiAcademicaServicio } from '../../servicios/api-academica.servicio';
 
@@ -11,29 +11,37 @@ interface Mensaje {
   selector: 'app-asistente-academico',
   imports: [FormsModule],
   templateUrl: './asistente.component.html',
-  styles: `
-    .conversacion { padding: 20px; margin-bottom: 16px; }
-    .preguntas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .lista { display: grid; gap: 12px; }
-    .mensaje { max-width: 85%; padding: 12px; border-radius: 10px; border: 1px solid var(--line,#dbe3ee); overflow-wrap: anywhere; }
-    .mensaje.propio { margin-left: auto; border-color: #3b82f6; }
-    .mensaje p { margin-bottom: 0; white-space: pre-wrap; }
-    form label, form textarea { display: block; width: 100%; }
-    textarea { margin-block: 8px 12px; padding: 10px; }
-  `,
+  styleUrl: './asistente.component.css',
 })
 export class AsistenteAcademicoComponent {
   private readonly api = inject(ApiAcademicaServicio);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly historial = viewChild<ElementRef<HTMLElement>>('historial');
+  private readonly entrada = viewChild<ElementRef<HTMLTextAreaElement>>('entrada');
   mensajes: Mensaje[] = [];
   pregunta = '';
   ocupado = false;
   error = '';
   readonly sugerencias = [
-    'Resume la asistencia registrada del periodo activo.',
-    '¿Cuántas matrículas activas hay en mi ámbito?',
-    'Sugiere una actividad de lectura para primaria.',
+    { icono: 'fact_check', titulo: 'Asistencia', pregunta: 'Resume la asistencia registrada del periodo activo.' },
+    { icono: 'assignment', titulo: 'Matrículas', pregunta: '¿Cuántas matrículas activas hay en mi ámbito?' },
+    { icono: 'menu_book', titulo: 'Apoyo pedagógico', pregunta: 'Sugiere una actividad de lectura para primaria.' },
   ];
+
+  enviarConEnter(evento: KeyboardEvent): void {
+    if (evento.key !== 'Enter' || evento.shiftKey || evento.isComposing) return;
+    evento.preventDefault();
+    if (!evento.repeat) void this.enviar();
+  }
+
+  nuevaConversacion(): void {
+    if (this.ocupado) return;
+    this.mensajes = [];
+    this.error = '';
+    this.entrada()?.nativeElement.focus({ preventScroll: true });
+  }
 
   async enviar(texto = this.pregunta): Promise<void> {
     const contenido = texto.trim();
@@ -44,6 +52,8 @@ export class AsistenteAcademicoComponent {
     this.ocupado = true;
     this.error = '';
     this.mensajes = [...this.mensajes, borrador];
+    this.entrada()?.nativeElement.focus({ preventScroll: true });
+    this.desplazarAlFinal();
     try {
       const respuesta = await this.api.solicitar<{ answer: string }>('academic-assistant', 'POST', { messages: historial }, 100_000);
       this.mensajes = [...this.mensajes, { role: 'assistant', content: respuesta.answer }];
@@ -54,6 +64,15 @@ export class AsistenteAcademicoComponent {
     } finally {
       this.ocupado = false;
       this.cdr.markForCheck();
+      this.desplazarAlFinal();
     }
+  }
+
+  private desplazarAlFinal(): void {
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(() => {
+      const historial = this.historial()?.nativeElement;
+      if (historial) historial.scrollTop = historial.scrollHeight;
+    }, { injector: this.injector });
   }
 }

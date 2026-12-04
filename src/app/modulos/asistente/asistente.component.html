@@ -1,30 +1,75 @@
-<section class="page-heading">
-  <div><h1>Asistente académico</h1><p>Consulta datos agregados de la escuela o pide apoyo pedagógico.</p></div>
-  <button class="secondary" [disabled]="ocupado || !mensajes.length" (click)="mensajes=[];error=''">Nueva conversación</button>
-</section>
-<section class="card conversacion" aria-label="Conversación" aria-live="polite">
-  <div class="lista">
-    @for (mensaje of mensajes; track $index) {
-      <article class="mensaje" [class.propio]="mensaje.role === 'user'">
-        <strong>{{ mensaje.role === 'user' ? 'Tú' : 'Asistente' }}</strong>
-        <p>{{ mensaje.content }}</p>
-      </article>
-    } @empty {
-      <h2>¿Qué quieres consultar?</h2>
-    }
+<section class="page-heading asistente-encabezado">
+  <div class="asistente-identidad">
+    <span class="asistente-icono material-symbols-rounded" aria-hidden="true">smart_toy</span>
+    <div>
+      <h1>Asistente académico</h1>
+      <p>Consulta datos de la escuela o pide apoyo pedagógico.</p>
+    </div>
   </div>
-  @if (!mensajes.length) {
-    <div class="preguntas">
-      @for (sugerencia of sugerencias; track sugerencia) {
-        <button class="secondary" [disabled]="ocupado" (click)="enviar(sugerencia)">{{ sugerencia }}</button>
+  <button type="button" class="secondary nueva-conversacion" [disabled]="ocupado || !mensajes.length" (click)="nuevaConversacion()">
+    <span class="material-symbols-rounded" aria-hidden="true">add_comment</span>
+    Nueva conversación
+  </button>
+</section>
+
+<section class="card conversacion" aria-label="Chat académico">
+  <div class="historial" #historial [attr.tabindex]="mensajes.length ? 0 : null">
+    @if (!mensajes.length) {
+      <div class="bienvenida">
+        <h2>¿En qué te puedo ayudar?</h2>
+        <p>Elige una consulta o escribe tu propia pregunta.</p>
+        <div class="preguntas">
+          @for (sugerencia of sugerencias; track sugerencia.titulo) {
+            <button type="button" class="sugerencia" (click)="enviar(sugerencia.pregunta)">
+              <span class="material-symbols-rounded" aria-hidden="true">{{ sugerencia.icono }}</span>
+              <strong>{{ sugerencia.titulo }}</strong>
+              <span>{{ sugerencia.pregunta }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+    <div class="lista" role="log" aria-label="Mensajes de la conversación">
+      @for (mensaje of mensajes; track $index) {
+        <article class="mensaje" [class.propio]="mensaje.role === 'user'">
+          <span class="mensaje-avatar material-symbols-rounded" aria-hidden="true">
+            {{ mensaje.role === 'user' ? 'person' : 'smart_toy' }}
+          </span>
+          <div class="mensaje-cuerpo">
+            <strong>{{ mensaje.role === 'user' ? 'Tú' : 'Asistente' }}</strong>
+            <p>{{ mensaje.content }}</p>
+          </div>
+        </article>
       }
     </div>
-  }
-  @if (ocupado) { <p role="status">Preparando una respuesta…</p> }
+    @if (ocupado) {
+      <p class="respuesta-pendiente" role="status">
+        <span class="material-symbols-rounded" aria-hidden="true">more_horiz</span>
+        Preparando una respuesta…
+      </p>
+    }
+  </div>
+
+  <form class="redactor" (ngSubmit)="enviar()">
+    @if (error) { <p role="alert" class="feedback error">{{ error }}</p> }
+    <label for="pregunta-academica">Tu pregunta</label>
+    <div class="redactor-campo">
+      <textarea
+        #entrada
+        id="pregunta-academica"
+        name="pregunta"
+        [(ngModel)]="pregunta"
+        (keydown)="enviarConEnter($event)"
+        rows="2"
+        maxlength="3000"
+        placeholder="Escribe tu pregunta…"
+        aria-describedby="asistente-atajos"
+        [readOnly]="ocupado"
+      ></textarea>
+      <button type="submit" class="primary enviar" [disabled]="ocupado || !pregunta.trim()">
+        Enviar <span class="material-symbols-rounded" aria-hidden="true">send</span>
+      </button>
+    </div>
+    <p id="asistente-atajos" class="atajos"><kbd>Enter</kbd> para enviar · <kbd>Shift + Enter</kbd> para un salto de línea</p>
+  </form>
 </section>
-<form class="card conversacion" (ngSubmit)="enviar()">
-  <label for="pregunta-academica">Tu pregunta</label>
-  <textarea id="pregunta-academica" name="pregunta" [(ngModel)]="pregunta" rows="3" maxlength="3000" [disabled]="ocupado"></textarea>
-  @if (error) { <p role="alert" class="feedback error">{{ error }}</p> }
-  <button class="primary" [disabled]="ocupado || !pregunta.trim()">Enviar</button>
-</form>
